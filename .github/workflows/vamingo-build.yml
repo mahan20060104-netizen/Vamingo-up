@@ -1,0 +1,123 @@
+# Vamingo build: Android APKs and a Windows zip, published as a GitHub pre-release.
+# Run it by hand (Actions -> Vamingo build -> Run workflow) or push a tag like v0.1.0.
+# Builds are made by GitHub Actions, as the Hiddify license (LICENSE.md) requires.
+name: Vamingo build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "What to build: all, android or windows"
+        default: all
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CHANNEL: prod
+
+jobs:
+  android:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+
+      # Optional release signing. Without the secrets the APKs are debug-signed (fine for testing,
+      # but they cannot be updated over a release-signed build).
+      - name: Set up signing
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+              "$KS_PASS" "${KEY_PASS:-$KS_PASS}" "$KEY_ALIAS" > android/key.properties
+            echo "Release signing enabled"
+          else
+            echo "No keystore secret: debug-signed APKs"
+          fi
+
+      - name: Build APKs
+        run: |
+          flutter build apk --release --split-per-abi \
+            --target lib/main_prod.dart --dart-define=commit=${GITHUB_SHA::7}
+
+      - name: Name the files
+        run: |
+          mkdir -p dist
+          for f in build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$f" | sed -E 's/app-(.*)-release.apk/\1/')
+            cp "$f" "dist/Vamingo-android-$abi.apk"
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  windows:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: windows
+
+      - name: Build the Release tree
+        run: make windows-validate
+
+      - name: Zip it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\Vamingo-windows-x64.zip
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [android, windows]
+    # Publish whatever was built, even if the other platform failed.
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.windows.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; else TAG="test-${GITHUB_RUN_NUMBER}"; fi
+          ls -la dist
+          gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "Vamingo $TAG" \
+            --notes "Test build ${GITHUB_SHA::7}. Built by GitHub Actions from a fork of hiddify/hiddify-app. Unsigned/debug-signed: for testing."
