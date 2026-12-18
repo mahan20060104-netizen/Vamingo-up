@@ -89,8 +89,8 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Hiddify" "\0"
-            VALUE "FileDescription", "Hiddify" "\0"
+            VALUE "CompanyName", "Vamingo" "\0"
+            VALUE "FileDescription", "Vamingo" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "hiddify" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2023 Hiddify.com. All rights reserved." "\0"
