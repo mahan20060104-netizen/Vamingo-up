@@ -15,26 +15,71 @@ class AppTheme {
   /// the app font's: a flag does not make a line taller.
   static const fontFamilyFallback = [FontFamily.hiddify, FontFamily.emoji];
 
-  ThemeData lightTheme(ColorScheme? lightColorScheme) {
-    final ColorScheme scheme = lightColorScheme ?? ColorScheme.fromSeed(seedColor: const Color(0xFF293CA0));
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      fontFamily: fontFamily,
-      fontFamilyFallback: fontFamilyFallback,
-      extensions: const <ThemeExtension<dynamic>>{ConnectionButtonTheme.light},
+  /// Vamingo's palette: a flamingo coral on a quiet, near-neutral surface.
+  static const Color brand = Color(0xFFFF6B8A);
+
+  ThemeData lightTheme(ColorScheme? _) {
+    final ColorScheme scheme = ColorScheme.fromSeed(seedColor: brand).copyWith(
+      surface: const Color(0xFFFAFAFB),
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: const Color(0xFFF4F4F6),
+      surfaceContainer: const Color(0xFFEFEFF2),
     );
+    return _base(scheme, scaffold: scheme.surface);
   }
 
-  ThemeData darkTheme(ColorScheme? darkColorScheme) {
-    final ColorScheme scheme =
-        darkColorScheme ?? ColorScheme.fromSeed(seedColor: const Color(0xFF293CA0), brightness: Brightness.dark);
+  ThemeData darkTheme(ColorScheme? _) {
+    final ColorScheme scheme = ColorScheme.fromSeed(seedColor: brand, brightness: Brightness.dark).copyWith(
+      surface: const Color(0xFF101114),
+      surfaceContainerLowest: const Color(0xFF0B0C0E),
+      surfaceContainerLow: const Color(0xFF16171B),
+      surfaceContainer: const Color(0xFF1B1C21),
+      surfaceContainerHigh: const Color(0xFF212228),
+    );
+    return _base(scheme, scaffold: mode.trueBlack ? Colors.black : scheme.surface);
+  }
+
+  ThemeData _base(ColorScheme scheme, {required Color scaffold}) {
+    const radius = BorderRadius.all(Radius.circular(16));
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: mode.trueBlack ? Colors.black : scheme.surface,
+      scaffoldBackgroundColor: scaffold,
       fontFamily: fontFamily,
       fontFamilyFallback: fontFamilyFallback,
+      appBarTheme: AppBarTheme(
+        backgroundColor: scaffold,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .35)),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: radius)),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size(64, 48)),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size(64, 48)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerLow,
+        border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+      ),
+      dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
+      bottomSheetTheme: const BottomSheetThemeData(
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      ),
       extensions: const <ThemeExtension<dynamic>>{ConnectionButtonTheme.light},
     );
   }
